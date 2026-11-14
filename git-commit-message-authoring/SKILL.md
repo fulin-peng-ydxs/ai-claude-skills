@@ -7,7 +7,9 @@ description: 根据已确定的 Git 改动范围生成规范化提交消息：�
 
 ## 职责与边界
 
-只根据确定的改动范围生成一条提交消息，不执行 `git add`、`git commit` 或 `git push`。本文维护范围选择和消息生成流程；[提交消息格式与示例](references/commit-message-format.md) 维护格式、类型、模板及来源规则。实际提交流程由调用方负责。
+参考：[确认机制](/Users/pengshuaifeng/ai-agent-config/config/force/collaboration-rule.md#需要先确认时) · [文档编写规范](/Users/pengshuaifeng/ai-agent-config/config/force/document-output.md)。
+
+只根据确定的改动范围生成一条提交消息，不执行 `git add`、`git commit` 或 `git push`。本文维护范围选择和消息生成流程；[提交消息格式与示例](/Users/pengshuaifeng/.claude/skills/git-commit-message-authoring/references/commit-message-format.md) 维护格式、类型、模板及来源规则。实际提交流程由调用方负责。
 
 ## 输入与前置条件
 
@@ -23,13 +25,13 @@ description: 根据已确定的 Git 改动范围生成规范化提交消息：�
 
 仅显式调用需要此分支：先读取 `git status --short`，按指定文件或会话改动提出范围，展示文件及用途。未指定范围时提供“全部改动”“推荐的任务相关改动”及自定义范围的选择，随后取得范围确认。多个独立需求建议拆分范围，让用户选择缩小到一个需求或按当前范围生成一条消息。
 
-上述确认前读取 [全局协作规则“需要先确认时”](~/ai-agent-config/config/force/collaboration-rule.md#需要先确认时)，统一使用其工具优先、受限降级及授权复用机制。已有精确覆盖本次范围及多需求处理的确认直接复用；普通请求和内部调用不进入本分支。
+上述确认前读取全局协作规则“需要先确认时”，统一使用其工具优先、受限降级及授权复用机制。已有精确覆盖本次范围及多需求处理的确认直接复用；普通请求和内部调用不进入本分支。
 
 ## 执行流程
 
 1. 按调用方式确定范围，不额外分析或加入范围外文件。
 2. 阅读范围内必要的 diff，识别业务目的、操作类型、影响及实际验证；不按文件名猜测目的，不编造需求来源。
-3. 读取 [提交消息格式与示例](references/commit-message-format.md) 并生成一条消息。多个文件服务同一需求时按能力聚合；确定合并多个独立需求时采用模板 B 和 `Agent 操作类型(多模块): ...`，主要改动分组表达，不堆叠多个标题。
+3. 读取 [提交消息格式与示例](/Users/pengshuaifeng/.claude/skills/git-commit-message-authoring/references/commit-message-format.md) 并生成一条消息。多个文件服务同一需求时按能力聚合；确定合并多个独立需求时采用模板 B 和 `Agent 操作类型(多模块): ...`，主要改动分组表达，不堆叠多个标题。
 4. 直接交付文案，不增加生成后的确认节点。内部调用将消息返回调用方，由其继续已经授权的提交流程。
 
 ## 核心约束

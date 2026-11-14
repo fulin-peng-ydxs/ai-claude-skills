@@ -7,9 +7,7 @@ description: 面向开发者，基于当前代码、数据结构和配置，还�
 
 ## 职责与边界
 
-本文维护事实追踪流程与分析边界；产物以业务环节串联行为、权限、数据和复核依据，[输出契约](references/output-contract.md) 维护产物最低内容，[数据权限运行规则](references/data-permission-runtime.md) 维护权限链路检查要求。
-
-### 核心定位
+参考：[文档编写规范](/Users/pengshuaifeng/ai-agent-config/config/force/document-output.md)。
 
 面向开发者，围绕一个可独立完成业务目标的功能或跨模块链路，回答“谁在什么条件下，从哪里进入，执行什么操作，系统如何鉴权、筛数、写表、推进状态并把任务交给下一人，最终如何闭环”。文档只描述当前可验证事实，不把需求设想、惯例或页面显隐推断为真实实现。
 
@@ -17,25 +15,20 @@ description: 面向开发者，基于当前代码、数据结构和配置，还�
 
 ### 使用边界
 
-- 已实现的一个业务目标及其起终点：使用本技能，可以跨模块并包含多个对象的状态机；分别说明对象联动，不把全系统所有业务合成一份闭环文档。
-- 尚未落地、需要补齐目标流程的需求：使用 `requirement-closure-design`。
-- 核查当前改动是否形成业务闭环：使用 `business-feature-audit`。
-- 解释功能模块、系统/部署架构或特定技术机制：使用 `project-module-architecture-doc-authoring`；判断整包交付完整性和接手顺序使用 `project-handover-analysis`。
-- 共享鉴权、调度、事务等机制引用已有技术专题；本技能维护这些机制在本流程中的具体判定、赋值、状态推进和消费差异。技术专题保留必要流程摘要并链接闭环正文，不复制详细业务状态、字段生命周期和逐环节代码。缺少专题时解释支撑本链路所需机制，不自动生成其他文档。
-- 保留开发者所需的代码和数据深度，不另设面向纯业务人员的操作手册模式。
+- 一篇围绕一个已实现的业务目标，可跨模块并包含多个对象的状态机，分别说明联动；保留开发者所需的代码和数据深度，不扩成全系统流程或纯业务操作手册。
+- 设计未来流程使用 [需求闭环设计](/Users/pengshuaifeng/.claude/skills/requirement-closure-design/SKILL.md)，核查当前改动使用 [业务核查](/Users/pengshuaifeng/.claude/skills/business-feature-audit/SKILL.md)，技术机制和整包接手分别使用 [技术专题](/Users/pengshuaifeng/.claude/skills/project-module-architecture-doc-authoring/SKILL.md) 与 [接手分析](/Users/pengshuaifeng/.claude/skills/project-handover-analysis/SKILL.md)。
+- 共享机制引用已有技术专题，本篇维护具体业务判定、赋值、状态推进与消费差异；跨文档只保留必要摘要和引用。缺少专题时解释支撑本链路所需机制，不自动补建其他文档。
 
 ## 输入与前置条件
 
-### 执行准备
-
 1. 读取目标项目的协作说明和文档规范。
 2. 明确目标业务功能、项目根目录和输出意图。仅要求分析时在对话中输出；明确要求生成、保存或更新文档时才写文件。完整报告按固定模板填充；局部问题按用户范围组织结论，无需展开完整报告。保存已有成果沿用原结构。
-3. 每次执行完整闭环分析前，完整读取 [references/output-contract.md](references/output-contract.md) 和 [references/data-permission-runtime.md](references/data-permission-runtime.md)；数据权限是闭环分析的固定组成，不因项目未显式声明权限框架而跳过。
-4. 用户指定路径或同一功能已有闭环文档时使用该路径；否则输出目录遵循全局协作规则 `~/ai-agent-config/config/force/collaboration-rule.md` 的“建文档目录时”，文件名为 `{feature-slug}-closed-loop-flow.md`。不得覆盖含义不明或属于其他功能的文件。
+3. 每次执行完整闭环分析前，完整读取 [references/output-contract.md](/Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/output-contract.md) 和 [references/data-permission-runtime.md](/Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/data-permission-runtime.md)；数据权限是闭环分析的固定组成，不因项目未显式声明权限框架而跳过。
+4. 用户指定路径或同一功能已有闭环文档时使用该路径；否则输出目录遵循文档编写规范的“目录与命名”，文件名为 `{feature-slug}-closed-loop-flow.md`。不得覆盖含义不明或属于其他功能的文件。
 
 ## 执行流程
 
-先区分新分析/生成、局部更新与仅保存已有成果。仅保存时核对原基线及有效修正，保留内容和证据状态，不重跑完整调研或补写；局部更新只执行受影响步骤。适用的范围与写入确认规则继续有效，已有授权不重复索取。
+先区分新分析/生成、局部更新与仅保存已有成果；保存按文档编写规范处理，局部更新只执行受影响步骤。
 
 ### 事实发现
 
@@ -63,8 +56,6 @@ description: 面向开发者，基于当前代码、数据结构和配置，还�
 
 ## 核心约束
 
-### 关键约束
-
 - 分析与编写全过程区分事实、推断和缺失证据，不把推断写成已确认事实。
 - 权限结论必须覆盖“谁能看见入口、谁能调用接口、能操作哪些数据、候选处理人来自哪里、任务如何转交、写入哪些身份/组织字段、下一环节如何获得可见性”。
 - 发现项目只有页面显隐、查询过滤或任务归属中的一部分时，应明确写成权限链路缺口，不补成完整机制。
@@ -76,15 +67,13 @@ description: 面向开发者，基于当前代码、数据结构和配置，还�
 
 ## 产出边界与交付
 
-是否落盘、目标路径和文件名按“执行准备”执行；产物只反映当前证据，不自动修复实现、生成未来需求或展开模块全景。
+是否落盘、目标路径和文件名按“输入与前置条件”执行；产物只反映当前证据，不自动修复实现、生成未来需求或展开模块全景。
 
-闭环文档面向开发者，维护指定业务目标当前实现的角色、入口、状态、权限、字段生命周期与数据流转；系统/模块/部署架构及共享技术机制、接手评估、未来需求和本次改动核查由对应正文维护。由模板的“文档范围与结论摘要”承载。
+按输出契约说明本业务目标、证据范围及相关专题入口，保持逐环节链路自足。
 
 ## 验证与完成标准
 
-### 完成检查
-
-按 [references/output-contract.md](references/output-contract.md) 的核心主题逐项自审，重点确认：
+按 [references/output-contract.md](/Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/output-contract.md) 的核心主题逐项自审，重点确认：
 
 - 每个参与者都能映射到入口、操作、数据范围和流程责任；
 - 每次状态迁移都有触发操作、核心代码、表字段和失败路径；
@@ -95,4 +84,4 @@ description: 面向开发者，基于当前代码、数据结构和配置，还�
 
 完成后报告输出位置、覆盖范围、主要证据、尚未确认的权限或外部系统缺口。
 
-首次完整生成或整体重构后运行 `python3 <skills-root>/skill-authoring-standard/scripts/validate_document_template.py <产物路径> --template <本技能目录>/references/output-contract.md`；字段内容按同一模板核对，保存和局部更新不借格式检查重排全文。
+首次完整生成或整体重构后运行 `python3 /Users/pengshuaifeng/.claude/skills/skill-authoring-standard/scripts/validate_document_template.py <产物路径> --template /Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/output-contract.md`；字段内容按同一模板核对，保存和局部更新不借格式检查重排全文。

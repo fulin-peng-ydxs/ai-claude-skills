@@ -3,14 +3,16 @@
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
 import tempfile
 import threading
-import tomllib
 import unittest
 from unittest.mock import patch
+
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -56,6 +58,38 @@ class HookTests(unittest.TestCase):
                                  ("rm -rf /", "deny")]:
             with self.subTest(command=remote):
                 self.assertEqual(decision, hook.evaluate(self.event(remote), self.project)["decision"])
+
+    def test_workspace_inventory_example_is_directly_consumable(self):
+        workspace = (ROOT/'references/workspace.md').read_text()
+        example = re.search(r'```yaml\n(.*?)\n```', workspace, re.DOTALL)
+        self.assertIsNotNone(example, 'workspace must supply its inventory example')
+        self.servers = yaml.safe_load(example.group(1))
+        row = self.servers['servers'][0]
+        self.policy['targets'] = [{'server_id': row['server_id'], 'user': row['username']}]
+        self.save()
+        prefix = [*self.prefix[:-1], '-p', str(row['port']), row['username']+'@'+row['address']]
+        self.assertEqual('allow', hook.evaluate(self.event(prefix=prefix), self.project)['decision'])
+        # Optional inventory metadata must not change the concrete target.
+        row.update(environment='test', purpose='isolated documentation fixture')
+        self.save()
+        self.assertEqual('allow', hook.evaluate(self.event(prefix=prefix), self.project)['decision'])
+
+    def test_inventory_missing_fields_wrong_port_type_and_ambiguity_stop(self):
+        mutations = [
+            lambda rows: rows[0].update(user=rows[0].pop('username')),
+            lambda rows: rows[0].pop('connection_method'),
+            lambda rows: rows[0].update(port='22'),
+            lambda rows: rows.append(dict(rows[0])),
+        ]
+        baseline = json.loads(json.dumps(self.servers))
+        for mutate in mutations:
+            with self.subTest(mutation=mutate):
+                self.servers = json.loads(json.dumps(baseline))
+                mutate(self.servers['servers'])
+                self.save()
+                report = hook.evaluate(self.event(), self.project)
+                self.assertEqual('stop', report['decision'])
+                self.assertEqual('invalid-or-uncovered-target', report['reason'])
 
 
     def test_no_product_adapter_forwards_deny_exit_three(self):
@@ -143,6 +177,71 @@ class HookTests(unittest.TestCase):
         event["cwd"]=str(self.project.parent)
         self.assertEqual("outside-project",hook.evaluate(event,self.project)["reason"])
 
+    def local_event(self, argv):
+        event = self.event()
+        event['tool_input']['command'] = shlex.join(argv)
+        return event
+
+    def test_trusted_local_checks_work_without_server_registration(self):
+        # A local document check must not require SSH or borrow remote allow.
+        document = self.project/'record.md'
+        document.write_text('# Fixture\n')
+        skills = ROOT.parent
+        validator = skills/'skill-authoring-standard/scripts/validate_document_template.py'
+        template = ROOT/'references/output-templates.md'
+        commands = [
+            [sys.executable, str(validator), str(document), '--template', str(template), '--block', 'record'],
+            [sys.executable, str(validator), '--template', str(template), '--check-template'],
+            [sys.executable, str(ROOT/'scripts/check_archive.py'), 'index', '--repo', str(self.project),
+             '--operations-root', 'agent-works/operations'],
+            [sys.executable, str(skills/'.system/skill-creator/scripts/quick_validate.py'), str(ROOT)],
+            [sys.executable, '-m', 'unittest', 'discover', '-s', str(ROOT/'tests'), '-p', 'test_*.py'],
+            [sys.executable, str(ROOT/'scripts/check_command.py'), '--policy', str(self.ops/'command-policy.json'),
+             '--server-id', 'fixture', '--user', 'operator', '--command', 'id'],
+        ]
+        (self.ops/'servers.yaml').unlink()
+        for argv in commands:
+            with self.subTest(argv=argv):
+                self.assertEqual({'decision': 'pass', 'reason': 'trusted-local-check'},
+                                 hook.evaluate(self.local_event(argv), self.project))
+
+    def test_local_helper_rejects_arbitrary_code_flags_and_path_escapes(self):
+        document = self.project/'record.md'
+        document.write_text('# Fixture\n')
+        validator = ROOT.parent/'skill-authoring-standard/scripts/validate_document_template.py'
+        template = ROOT/'references/output-templates.md'
+        base = [sys.executable, str(validator), str(document), '--template', str(template)]
+        outside = self.project.parent/(self.project.name+'-outside.md')
+        outside.write_text('# Outside\n')
+        self.addCleanup(outside.unlink)
+        link = self.project/'linked.md'
+        link.symlink_to(outside)
+        fake = self.project/'validate_document_template.py'
+        fake.write_text('raise SystemExit("must not execute")\n')
+        bad = [
+            ['python3', str(validator), str(document), '--template', str(template)],
+            [sys.executable, '-c', 'print("not allowed")'],
+            [sys.executable, str(fake), str(document)],
+            [sys.executable, '-m', 'unittest', 'discover', '-s', str(self.project)],
+            [sys.executable, '-m', 'unittest', 'discover', '-s', str(ROOT/'tests'), '-p', '../*.py'],
+            base+['--unknown', 'anything'], base+['--block', 'record', '--block', 'execution'],
+            base+['--template', str(template)],
+            [sys.executable, str(validator), str(link), '--template', str(template)],
+            [sys.executable, str(validator), str(outside), '--template', str(template)],
+            [sys.executable, str(validator), str(document), '--template', str(document)],
+            [sys.executable, str(ROOT/'scripts/check_archive.py'), 'index', '--repo', str(self.project.parent),
+             '--operations-root', 'agent-works/operations'],
+            [sys.executable, str(ROOT/'scripts/check_archive.py'), 'index', '--repo', str(self.project),
+             '--operations-root', '../elsewhere'],
+            [sys.executable, str(ROOT/'scripts/hook_command.py'), '--host', 'codex',
+             '--project-root', str(self.project)],
+        ]
+        for argv in bad:
+            with self.subTest(argv=argv):
+                report = hook.evaluate(self.local_event(argv), self.project)
+                self.assertEqual('stop', report['decision'])
+                self.assertEqual('unbound-or-wrapped-command', report['reason'])
+
 
     def test_ambiguous_inventory_and_escaping_policy_stop(self):
         self.servers["servers"] *= 2
@@ -154,13 +253,24 @@ class HookTests(unittest.TestCase):
             self.assertEqual("invalid-policy",hook.evaluate(self.event(),self.project)["reason"])
 
 
-    def test_three_registration_formats_are_parseable_and_read_only(self):
+    def test_supported_registration_formats_are_parseable_and_read_only(self):
         for host in hook.HOSTS:
             config=hook.registration(host,self.project)
-            parsed=tomllib.loads(config) if host=="kimi" else json.loads(config)
+            parsed = json.loads(config)
             self.assertIn("hooks",parsed)
             self.assertIn("--project-root",config)
         self.assertFalse((self.project/".codex").exists())
+
+    def test_unsupported_hosts_and_tool_aliases_do_not_enter_the_gate(self):
+        """Reject removed adapters before producing a runnable registration."""
+        with self.assertRaises(ValueError):
+            hook.registration("unsupported", self.project)
+        generated = self.cli("unsupported", extra=("--print-config",))
+        self.assertEqual(2, generated.returncode)
+        self.assertEqual("", generated.stdout)
+        event = self.event()
+        event["tool_name"] = "Shell"
+        self.assertEqual("unsupported-tool", hook.evaluate(event, self.project)["reason"])
 
     def test_custom_operations_root_is_used_by_generated_registrations(self):
         custom = self.project/"custom operations"
@@ -174,9 +284,8 @@ class HookTests(unittest.TestCase):
             with self.subTest(host=host):
                 generated = self.cli(host, extra=("--operations-root", "custom operations", "--print-config"))
                 self.assertEqual(0, generated.returncode, generated.stderr)
-                parsed = tomllib.loads(generated.stdout) if host == "kimi" else json.loads(generated.stdout)
-                command = (parsed["hooks"][0]["command"] if host == "kimi" else
-                           parsed["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+                parsed = json.loads(generated.stdout)
+                command = parsed["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
                 argv = shlex.split(command)
                 self.assertEqual("custom operations", argv[argv.index("--operations-root")+1])
                 checked = subprocess.run(argv, input=json.dumps(self.event()), text=True,
@@ -300,6 +409,20 @@ class HookTests(unittest.TestCase):
                        lambda r: r.pop()]:
             copy = json.loads(json.dumps(rows)); mutate(copy)
             self.assertEqual("ask", hook.evaluate(event, self.project, host="codex", history_reader=lambda *_: copy)["decision"])
+
+    def test_action_order_is_presentation_but_action_set_and_question_are_bound(self):
+        for answer, expected in [(hook.CONFIRM, 'allow'), ('取消', 'stop')]:
+            event = self.event(self.docker+'service update --force redis')
+            _, rows = self.command_confirmation(event, answer=answer)
+            rows[1]['item']['questions'][0]['options'].reverse()
+            report = hook.evaluate(event, self.project, host='codex', history_reader=lambda *_: rows)
+            self.assertEqual(expected, report['decision'])
+        for options in [[hook.CONFIRM], [hook.CONFIRM, hook.CONFIRM], [hook.CONFIRM, '总是允许'], None]:
+            event = self.event(self.docker+'service update --force redis')
+            _, rows = self.command_confirmation(event)
+            rows[1]['item']['questions'][0]['options'] = options
+            report = hook.evaluate(event, self.project, host='codex', history_reader=lambda *_: rows)
+            self.assertEqual('ask', report['decision'])
 
     def test_confirmation_does_not_cover_changed_command_target_or_policy(self):
         event = self.event(self.docker+"service update --force redis")
@@ -428,8 +551,7 @@ class HookTests(unittest.TestCase):
             "--host", "codex", "--project-root", str(self.project), "--print-config"])
         active = subprocess.run(shlex.split(registered), input=json.dumps(event), text=True,
                                 capture_output=True, timeout=10)
-        self.assertEqual(2, active.returncode)
-        self.assertIn("unbound-or-wrapped-command", active.stderr)
+        self.assertEqual(0, active.returncode, active.stderr)
         marker = self.project/"probe-count"
         fake = self.project/"ssh"
         fake.write_text("#!"+sys.executable+"\nwith open("+repr(str(marker))+", 'a') as f: f.write('probe\\n')\n")
@@ -484,9 +606,8 @@ class HookTests(unittest.TestCase):
         prefix = [str(fake), *self.prefix[1:]]
         for host in hook.HOSTS:
             config = hook.registration(host, self.project)
-            parsed = tomllib.loads(config) if host == "kimi" else json.loads(config)
-            command = (parsed["hooks"][0]["command"] if host == "kimi" else
-                       parsed["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+            parsed = json.loads(config)
+            command = parsed["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
             for remote, expected in [("id", "allow"), (self.docker+"service update --force redis", "ask"),
                                      (self.docker+"service update --force redis", "ask"), ("rm -rf /", "deny")]:
                 event = self.event(remote, prefix)
@@ -503,7 +624,7 @@ class HookTests(unittest.TestCase):
                 else:
                     self.assertEqual(2, proc.returncode)
                     self.assertEqual("", proc.stdout)
-        self.assertEqual(3, len(marker.read_text().splitlines()))
+        self.assertEqual(2, len(marker.read_text().splitlines()))
 
 
 if __name__ == "__main__":

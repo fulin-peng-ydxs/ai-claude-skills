@@ -13,7 +13,7 @@
 
 ## 取得确认
 
-先展示最终清单、处理方式及影响；使用命令行时同时展示精确命令，按 [全局确认机制](~/ai-agent-config/config/force/collaboration-rule.md#需要先确认时) 取得执行批准。已有批准精确覆盖上述内容时直接复用；未获批准不得运行删除、清空、卸载、`rm`、`docker system prune`、`brew cleanup` 或同类命令。
+先展示最终清单、处理方式及影响；使用命令行时同时展示精确命令，按 [全局确认机制](/Users/pengshuaifeng/ai-agent-config/config/force/collaboration-rule.md#需要先确认时) 取得执行批准。已有批准精确覆盖上述内容时直接复用；未获批准不得运行删除、清空、卸载、`rm`、`docker system prune`、`brew cleanup` 或同类命令。
 
 如果用户调整范围、目标内容发生变化或实际命令会扩大影响，重新展示受影响清单并确认新增差异。此前对分析或清理意图的认可不等于对新增目标的授权。
 

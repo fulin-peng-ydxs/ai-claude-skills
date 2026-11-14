@@ -1,6 +1,6 @@
 # 数据权限运行机制分析
 
-本文维护权限分层、取证链路与断点判断；报告结构、权限矩阵字段及输出位置由 [唯一产物模板](output-contract.md#完整模板) 维护。本文的检查表用于分析，不另作为交付格式。
+本文维护权限分层、取证链路与断点判断；报告结构、权限矩阵字段及输出位置由 [唯一产物模板](/Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/output-contract.md#完整模板) 维护。本文的检查表用于分析，不另作为交付格式。
 
 ## 分析目标
 
@@ -40,7 +40,7 @@
 
 ## 权限矩阵
 
-完整闭环分析按 [唯一产物模板](output-contract.md#完整模板) 的权限矩阵承载分析结果，逐项提供判定位置、业务约束及实际缺口，不在此维护第二套表头。
+完整闭环分析按 [唯一产物模板](/Users/pengshuaifeng/.claude/skills/business-closed-loop-analysis/references/output-contract.md#完整模板) 的权限矩阵承载分析结果，逐项提供判定位置、业务约束及实际缺口，不在此维护第二套表头。
 
 “管理员可操作全部数据”只有在角色判断和查询/更新范围都有证据时才能成立。仅看到页面按钮、角色常量、组织字段或候选人接口，都不足以证明完整授权。
 

@@ -1,10 +1,6 @@
 # DESIGN.md 固定模板
 
-本文唯一维护该产物的固定结构、字段、条件槽位和内容验收；执行流程、授权与保存由 [技能入口](../SKILL.md) 维护。生成或整体重构前读取 [文档输出规范](~/ai-agent-config/config/force/document-output.md) 与 [文档边界规范](~/ai-agent-config/config/force/document-boundaries.md)，更新和保存遵循其保留边界。
-
-## 生成说明
-
-使用下方完整模板填充；标记语法及校验命令见 [共用模板检查用法](../../skill-authoring-standard/references/template-validation.md)。本产物的具体填写要求见模板后的内容验收，通用生成与更新边界沿用上述全局规范。
+执行与保存见 [技能入口](/Users/pengshuaifeng/.claude/skills/design-spec-authoring/SKILL.md)；模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。填写后按本文内容验收核对。
 
 ## 完整模板
 
@@ -16,8 +12,6 @@
 - 版本与状态：{{@沿用版本约定；决策、实现、验证分别说明，初始化不把待实现写成已验证}}
 
 ## 1. 设计方向与适用范围
-
-- 用途与归属：{{@界面交互契约归本文；架构业务及临时记录的实际权威入口；token与组件的真实事实源及实现状态，已有机器值仅引用}}
 
 {{@说明产品定位、目标用户、核心任务、视觉主题、信息密度及必须保持的风格特征；区分有效契约、代表性实现、已确认方案与授权范围内的新选择。支持的设备、视口和输入方式按真实来源填写，不从框架或安装能力推断。}}
 
@@ -107,4 +101,4 @@
 
 ## 填写与内容验收
 
-决策、实现与验证状态独立说明。对象覆盖真实任务所需的适用状态及反馈/恢复，未出现的组件不虚构；高密度模式未触发仍在所属位置说明不适用。不从代表性页面偏差推定全局契约，不复制业务算法或临时复测流水。任务能力覆盖沿用 [检查清单](frontend-audit-checklist.md#任务与能力规范覆盖)。
+决策、实现与验证状态独立说明。对象覆盖真实任务所需的适用状态及反馈/恢复，未出现的组件不虚构；高密度模式未触发仍在所属位置说明不适用。不从代表性页面偏差推定全局契约，不复制业务算法或临时复测流水。任务能力覆盖沿用 [检查清单](/Users/pengshuaifeng/.claude/skills/design-spec-authoring/references/frontend-audit-checklist.md#任务与能力规范覆盖)。

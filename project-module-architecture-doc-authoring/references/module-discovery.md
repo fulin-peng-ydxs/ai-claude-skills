@@ -1,6 +1,6 @@
 # 技术主题发现与证据规则
 
-本文维护模块及技术专题的边界识别、事实来源、输出路径和核查要求；产物内容由 [输出契约](output-contract.md) 维护。
+本文维护模块及技术专题的边界识别、事实来源、输出路径和核查要求；产物内容由 [输出契约](/Users/pengshuaifeng/.claude/skills/project-module-architecture-doc-authoring/references/output-contract.md) 维护。
 
 ## 从问题识别主题
 

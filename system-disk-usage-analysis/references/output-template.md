@@ -1,10 +1,6 @@
 # 磁盘使用分析报告固定模板
 
-本文唯一维护该产物的固定结构、字段、条件槽位和内容验收；执行流程、授权与保存由 [技能入口](../SKILL.md) 维护。生成或整体重构前读取 [文档输出规范](~/ai-agent-config/config/force/document-output.md) 与 [文档边界规范](~/ai-agent-config/config/force/document-boundaries.md)，更新和保存遵循其保留边界。
-
-## 生成说明
-
-使用下方完整模板填充；标记语法及校验命令见 [共用模板检查用法](../../skill-authoring-standard/references/template-validation.md)。本产物的具体填写要求见模板后的内容验收，通用生成与更新边界沿用上述全局规范。
+执行与保存见 [技能入口](/Users/pengshuaifeng/.claude/skills/system-disk-usage-analysis/SKILL.md)；模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。填写后按本文内容验收核对。
 
 ## 完整模板
 
@@ -13,7 +9,6 @@
 
 ## 1. 概览与证据范围
 
-- 用途与归属：{{@本次只读排查的占用/嫌疑、证据和建议；非长期资产或监控，操作记录说明当前归属}}
 - 范围、时点与资源压力：{{@目标卷与扫描路径、采集起止/时区、统计入口及单位、卷容量/已用/可用/使用率；排除范围、权限和测量口径差异说明限制}}
 - 当前结论与分类摘要：{{@证据支持的主要判断、分类统计和置信限制}}
 

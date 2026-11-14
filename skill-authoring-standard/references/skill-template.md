@@ -1,10 +1,10 @@
 # 技能正文模板
 
-本文唯一维护自有技能正文结构；设计及接入流程见 [技能编写规范](../SKILL.md)，保存与局部更新边界沿用 [文档输出规范](~/ai-agent-config/config/force/document-output.md)。本骨架用于技能自身说明，正式产物遵循各自固定模板。新建或获准整体重构使用下方模板，局部修改保留范围外原结构。六个二级主题及顺序固定，章内按执行需要组织段落、列表、代码块、子标题或表格；子标题用于区分独立步骤或规则，表格用于比较模式、授权节点或分级条件，不为排版拆文件或堆层级。独立资源按技能编写规范判断是否需要；无额外专项约束时写明其权威来源，不删章。YAML 必需字段及支持的元数据由系统 `skill-creator` 维护。
+相关入口：[技能编写规范](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/SKILL.md)。本骨架用于技能自身说明，正式产物遵循各自固定模板。新建或获准整体重构使用下方模板，局部修改保留范围外原结构。六个二级主题及顺序固定，章内按执行需要组织段落、列表、代码块、子标题或表格；子标题用于区分独立步骤或规则，表格用于比较模式、授权节点或分级条件，不为排版拆文件或堆层级。独立资源按技能编写规范判断是否需要；无额外专项约束时保留必要的执行要求，不填充归属说明。YAML 必需字段及支持的元数据由系统 `skill-creator` 维护。
 
 ## 完整模板
 
-占位内容填为实际可执行说明，不能交付填写提示。操作分支集中定义，后文只补专项差异；技能产物要求引用其唯一模板，不将本骨架用作业务报告。顶层名称和描述按 [命名规范](skill-naming.md) 填写。`flexible-body` 标记声明章内自由结构，成品移除标记；语法见 [检查器用法](template-validation.md)。
+占位内容填为实际可执行说明，不能交付填写提示。操作分支集中定义，后文只补专项差异；技能产物要求引用其唯一模板，不将本骨架用作业务报告。顶层名称和描述按 [命名规范](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/skill-naming.md) 填写。`flexible-body` 标记声明章内自由结构，成品移除标记；语法见 [检查器用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。
 
 ````document-template
 ---
@@ -16,7 +16,7 @@ description: {{@具体能力与触发场景}}
 
 ## 职责与边界 <!-- flexible-body -->
 
-{{@负责的实际任务、排除的相邻任务、各资源职责及真实入口。}}
+{{@负责的实际任务及必要的触发边界；外部规范在此集中引用一次。}}
 
 ## 输入与前置条件 <!-- flexible-body -->
 
@@ -41,4 +41,4 @@ description: {{@具体能力与触发场景}}
 
 ## 填写与验收
 
-每个主题有实际规则或步骤，不保留抽象主题清单。流程能确定下一动作及停止条件；产物能通过声明的消费路径找到模板。按 [模板检查入口](../scripts/validate_document_template.py) 校验六个主题及顺序、章内层级、非空内容和标记残留，不限制章内标题名称或表格列；YAML 及未完成脚手架另用系统 `quick_validate.py`。流程语义按技能编写规范走读，不以六章齐全替代内容验收。
+每个主题有实际规则或步骤，不保留抽象主题清单。流程能确定下一动作及停止条件；产物能通过声明的消费路径找到模板。按 [模板检查入口](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/scripts/validate_document_template.py) 校验六个主题及顺序、章内层级、非空内容和标记残留，不限制章内标题名称或表格列；YAML 及未完成脚手架另用系统 `quick_validate.py`。流程语义按技能编写规范走读，不以六章齐全替代内容验收。

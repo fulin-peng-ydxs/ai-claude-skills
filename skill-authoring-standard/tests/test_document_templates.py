@@ -144,6 +144,73 @@ class FixedDocumentTests(unittest.TestCase):
         plain = '# 单位\n\n## 事实\n成员：\n\n' + table + '\n验证：未实测。\n'
         self.assertEqual([], check.validate(plain, plain_source))
 
+    def test_multiline_field_declarations_preserve_required_field_checks(self):
+        for prefix in ['- ', '']:
+            for colon in ['：', ':']:
+                with self.subTest(prefix=prefix, colon=colon):
+                    a, b = prefix + '方案' + colon, prefix + '状态' + colon
+                    source = ('````document-template\n# 对照\n\n## 正文\n'
+                              + a + '\n\n  {{@实现方案}}\n\n'
+                              + b + '{{@当前状态}}\n````')
+                    first = a + '\n\n  实现内容与依据。\n'
+                    second = b + '待实施\n'
+                    head = '# 对照\n\n## 正文\n'
+                    good = head + first + '\n' + second
+                    self.assertEqual([], check.validate(good, source))
+                    # Declaration layout does not add a new output-format gate.
+                    self.assertEqual([], check.validate(head + a + '内容。\n' + second, source))
+                    rich = (a + '\n\n  1. 核验前置条件。\n  2. 执行后检查结果。\n\n'
+                            '  失败处理：停止后续步骤。\n\n'
+                            '  | 对象 | 判据 |\n  | --- | --- |\n  | A | 状态一致 |\n\n'
+                            '  ```bash\n  printf example\n  ```\n')
+                    self.assertEqual([], check.validate(head + rich + second, source))
+                    bad = {
+                        'empty': head + a + '\n\n' + second,
+                        'missing': head + second,
+                        'duplicate': head + first + first + second,
+                        'order': head + second + first,
+                        'unknown': head + first + '- 额外字段：内容\n' + second,
+                        'unowned': head + a + '\n\n未缩进内容。\n' + second,
+                        'unfilled': head + a + '\n\n  {{@未填写}}\n' + second,
+                        'empty-code': head + a + '\n\n  ```bash\n  ```\n' + second,
+                        'unclosed-code': head + a + '\n\n  ```bash\n  printf example\n' + second,
+                    }
+                    if prefix:
+                        bad['style'] = head + first.replace('- 方案', '方案', 1) + second
+                    for name, document in bad.items():
+                        with self.subTest(case=name):
+                            self.assertTrue(check.validate(document, source), name)
+
+    def test_multiline_field_slots_preserve_declared_block_ownership(self):
+        source = '''````document-template
+# 对照
+
+## 正文
+- 方案：
+
+  {{@说明}}
+
+  | 对象 | 判据 |
+  | --- | --- |
+  | {{@对象}} | {{@判据}} |
+
+  ```bash
+  {{@命令}}
+  ```
+- 结果：
+
+  {{@结果说明}}
+````'''
+        good = filled(check.template_blocks(source)['document'])
+        self.assertEqual([], check.validate(good, source))
+        table = '  | 对象 | 判据 |\n  | --- | --- |\n  | 样例1 | 样例1 |\n'
+        code = '  ```bash\n  样例1\n  ```\n'
+        for block in [table, code]:
+            self.assertIn(block, good)
+            self.assertTrue(check.validate(good.replace(block, '', 1), source))
+            moved = good.replace(block, '', 1).replace('- 结果：', '- 结果：\n\n' + block, 1)
+            self.assertTrue(check.validate(moved, source))
+
     def test_standalone_slots_accept_mixed_blocks_between_fixed_anchors(self):
         source = '''````document-template
 # 对照
@@ -311,8 +378,9 @@ class FixedDocumentTests(unittest.TestCase):
                 source = (ROOT / path).read_text()
                 skeleton = check.template_blocks(source)['document']
                 good = filled(skeleton)
-                original = f'- {field}：样例1'
-                self.assertIn(original, good)
+                original = re.search(r'^- ' + re.escape(field) + r'：(样例1|\n\n  样例1)', good, re.M)
+                self.assertIsNotNone(original)
+                original = original[0]
                 expanded = f'''- {field}：隔离格式样例，不代表实际项目事实。
   1. 校验身份和必填项后提交；缺项时保留原内容并提示原因，检查状态不变。
   2. 更新状态并创建唯一任务；失败时回滚，重复请求返回原结果，判据是只产生一个任务。尚未运行验证。
@@ -325,12 +393,16 @@ class FixedDocumentTests(unittest.TestCase):
                 self.assertEqual([], check.validate(good.replace(original, f'- {field}：未知：缺少接口或源码依据，影响判断；补齐后再复核。', 1), source))
                 unit = find(check.parse_tree(skeleton, True), prefix)
                 self.assertIsNotNone(unit)
-                for line in unit.body:
-                    match = check.FIELD.match(line)
-                    if match and check.PLACEHOLDER.search(match[2]):
-                        missing = re.sub(r'^(?:- )?' + re.escape(match[1]) + r'.*\n', '', good, count=1, flags=re.M)
-                        self.assertTrue(good != missing, match[1])
-                        self.assertTrue(check.validate(missing, source), match[1])
+                nodes, labels = [unit], []
+                while nodes:
+                    node = nodes.pop()
+                    labels.extend(label for _, label in check.declared_fields(node.body))
+                    nodes.extend(node.children)
+                self.assertTrue(labels)
+                for label in labels:
+                    missing = re.sub(r'^(?:- )?' + re.escape(label) + r'.*\n', '', good, count=1, flags=re.M)
+                    self.assertTrue(good != missing, label)
+                    self.assertTrue(check.validate(missing, source), label)
                 self.assertTrue(check.validate(document.replace(expanded, expanded + '\n##### 临时子标题\n额外内容。', 1), source))
                 self.assertTrue(check.validate(document.replace(expanded, expanded + '\n| 临时列 | 内容 |\n| --- | --- |\n| A | B |', 1), source))
 
@@ -387,8 +459,10 @@ class FixedDocumentTests(unittest.TestCase):
     def test_requirement_goal_absence_cannot_waive_missing_integration_acceptance(self):
         source = (ROOT / 'requirement-doc-authoring/references/requirement-template.md').read_text()
         good = filled(check.template_blocks(source)['document'])
-        good = good.replace('- 适用性：样例1\n- 流程与交接：样例1',
-                            '- 适用性：存在跨需求流程，必须集成验收。\n- 流程与交接：审批完成后交接执行任务。')
+        original = '- 适用性：样例1\n- 流程与交接：\n\n  样例1'
+        self.assertIn(original, good)
+        good = good.replace(original,
+                            '- 适用性：存在跨需求流程，必须集成验收。\n- 流程与交接：\n\n  审批完成后交接执行任务。')
         start, end = good.index('## 3.'), good.index('## 4.')
         lines = good[start:end].splitlines()
         tables = [index for index, _ in check.table_headers(lines)]
@@ -406,6 +480,18 @@ class FixedDocumentTests(unittest.TestCase):
         both_absent = good[:start] + '\n'.join(lines) + '\n\n' + good[end:]
         both_absent = both_absent.replace('存在跨需求流程，必须集成验收。', '不涉及跨需求流程或集成验收。')
         self.assertEqual([], check.validate(both_absent, source))
+
+    def test_requirement_without_pages_still_requires_its_acceptance(self):
+        source = (ROOT / 'requirement-doc-authoring/references/requirement-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        start, end = good.index('#### P'), good.index('#### 单项验收条件')
+        no_page = (good[:start] + good[end:]).replace(
+            '- 适用性：样例1', '- 适用性：不适用：纯后端需求，不涉及页面。', 1)
+        self.assertEqual([], check.validate(no_page, source))
+        unknown = no_page.replace('不适用：纯后端需求，不涉及页面。', '未知：页面范围尚未核实。', 1)
+        self.assertTrue(check.validate(unknown, source))
+        start, end = no_page.index('#### 单项验收条件'), no_page.index('## 3.')
+        self.assertTrue(check.validate(no_page[:start] + no_page[end:], source))
 
     def test_empty_tables_require_their_own_immediately_following_reason(self):
         source = '''```document-template
@@ -514,11 +600,14 @@ class FixedDocumentTests(unittest.TestCase):
         absent = good[:start] + '条目情况：不适用：隔离查询场景不维护对象状态。\n\n' + good[end:]
         self.assertEqual([], check.validate(absent, source))
         self.assertTrue(check.validate(good[:start] + good[end:], source))
-        unknown = good.replace('- 状态语义与联动：样例1', '- 状态语义与联动：未知：缺少状态来源，无法确认终态；取得源码后补证。')
+        state_field = '- 状态语义与联动：\n\n  样例1\n'
+        self.assertIn(state_field, good)
+        unknown = good.replace(state_field, '- 状态语义与联动：\n\n  未知：缺少状态来源，无法确认终态；取得源码后补证。\n')
         self.assertEqual([], check.validate(unknown, source))
         for bad in [good[:start] + first + first + good[end:],
-                    two.replace('- 状态语义与联动：样例1\n', '', 1),
+                    two.replace(state_field, '', 1),
                     two.replace('| 当前状态 |', '| 自定义状态 |', 1)]:
+            self.assertNotEqual(two, bad)
             self.assertTrue(check.validate(bad, source))
         # The former output put a second bare state table in the parent section.
         table = unit[unit.index('| 当前状态 |'):]
@@ -586,12 +675,296 @@ class FixedDocumentTests(unittest.TestCase):
     def test_plan_consumes_reuse_analysis_in_its_own_fields(self):
         source = (ROOT / 'development-workflow/references/output-template.md').read_text()
         good = filled(check.template_blocks(source)['document'])
-        good = good.replace('- 实施方案：样例1', '- 实施方案：复用已有筛选入口；隔离样例定位为 existing/filter.ts。\n  候选筛选状态：已比较旧、新页面的共同变化点；保留各自的数据请求。')
-        good = good.replace('- 影响与保持项：样例1', '- 影响与保持项：旧、新消费者共同接入，迁移步骤纳入当前任务；保留提交行为。')
-        good = good.replace('- 完成条件：样例1', '- 完成条件：验证两处消费者及项目要求的登记维护。')
+        for label, value in [
+            ('实施方案', '复用已有筛选入口；隔离样例定位为 existing/filter.ts。\n  候选筛选状态：已比较旧、新页面的共同变化点；保留各自的数据请求。'),
+            ('影响与保持项', '旧、新消费者共同接入，迁移步骤纳入当前任务；保留提交行为。'),
+            ('完成条件', '验证两处消费者及项目要求的登记维护。'),
+        ]:
+            original = f'- {label}：\n\n  样例1'
+            self.assertIn(original, good)
+            good = good.replace(original, f'- {label}：\n\n  {value}', 1)
         self.assertEqual([], check.validate(good, source))
         snippet = '### 共用筛选状态\n- 现状与依据：已比较两处。\n- 判断与边界：复用已有入口。\n- 消费方与处理：迁移两处。\n- 验证与维护：安排回归。\n\n'
-        self.assertTrue(check.validate(good.replace('## 3. 验收与交付', snippet + '## 3. 验收与交付'), source))
+        boundary = '## 4. 测试验证与业务验收'
+        self.assertIn(boundary, good)
+        self.assertTrue(check.validate(good.replace(boundary, snippet + boundary), source))
+
+    def test_plan_verification_sections_accept_reproducible_steps_and_separate_results(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        start = good.index('#### 可执行门禁（技术验证）')
+        end = good.index('## 5. 发布、回退与交付', start)
+        # Fictional fixture: tests the document contract, not a live approval system.
+        verification = '''#### 可执行门禁（技术验证）
+
+G1：隔离样例工作目录为 /workspace/demo；运行环境由项目测试脚本准备。
+
+```bash
+./scripts/test-approval --case owner-and-reviewer
+```
+
+断言：申请人不能审批；审批人操作后状态为APPROVED；同一记录重复审批仅产生一条审批记录。
+
+| 检查点 / 关联差异 | 执行入口、命令与用例范围 | 预期结果与通过条件 | AI验证结果 / 证据 / 后续处理 |
+| --- | --- | --- | --- |
+| G1 / T1 | 本节G1命令及断言 | 本节三项断言均满足 | 待验证：格式试填，不作为实际运行证据 |
+
+#### 业务验证点（真实系统交互）
+
+B1：以下路径、角色及状态是隔离格式样例的既定输入。测试环境入口为 https://approval.example.test，
+目标版本为fixture-v2；账号从测试账号页领取申请人A与审批人B，无需在文档记录密码。
+“待审批”表示已提交但尚未由审批人处理。使用唯一标题“验证-本次时间”，保存生成的记录号。
+
+1. A登录后进入“申请管理 → 我的申请”，点击“新建”，标题填写上述唯一值，金额填写100，点击“提交”。
+   预期显示“提交成功”，详情状态为“待审批”，金额为100；记录详情页记录号。
+2. 退出A，以B登录，进入“审批中心 → 待办”，按记录号搜索，打开该申请，核对金额100，点击“通过”。
+   预期显示“审批成功”，记录从待办列表消失。
+3. 退出B，以A登录，从“我的申请”按记录号打开详情并刷新。
+   预期状态为“已通过”，金额100，审批历史只有一条且审批人为B。
+
+B2：另建一条不同标题的待审批申请，以A打开详情。
+预期不存在“通过”操作；服务端拒绝与重复操作断言见G1。
+复现后从测试数据页按两个记录号清理，确认再次搜索无结果，不删除其他记录。
+
+| 检查点 / 关联差异 | 角色、操作路径与输入 | 逐步预期与最终业务结果 | AI验证结果 / 证据 / 后续处理 |
+| --- | --- | --- | --- |
+| B1 / T1 | 本节B1的三步跨角色操作 | 各步观察及最终状态、金额与历史见B1 | 待验证：等待fixture-v2测试环境，阻塞T1完成 |
+| B2 / T1 | 本节B2的申请人检查 | 无审批操作，技术拒绝判据关联G1 | 待验证：与B1使用同一环境，无人工签收前置 |
+
+'''
+        document = good[:start] + verification + good[end:]
+        self.assertEqual([], check.validate(document, source))
+        business_start = document.index('#### 业务验证点（真实系统交互）')
+        release_start = document.index('## 5. 发布、回退与交付')
+        self.assertTrue(check.validate(document[:business_start] + document[release_start:], source))
+        self.assertTrue(check.validate(document.replace(
+            '| 逐步预期与最终业务结果 |', '| 技术日志 |'), source))
+        self.assertTrue(check.validate(document.replace(
+            '| AI验证结果 / 证据 / 后续处理 |', '| 人工签收 |'), source))
+
+    def test_plan_verification_supports_simple_absent_and_legacy_cases(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        technical = good.index('#### 可执行门禁（技术验证）')
+        business = good.index('#### 业务验证点（真实系统交互）')
+        end = good.index('## 5. 发布、回退与交付', business)
+        row = '| ' + ' | '.join(['样例1'] * 4) + ' |'
+        technical_section = good[technical:business].replace(row,
+            '| G1 / T1 | 在/workspace/demo运行 ./scripts/test-filter | 空输入保留全部记录，单条件只返回匹配项 | 待验证：格式样例 |')
+        business_section = good[business:end].replace(row,
+            '| B1 / T1 | 测试角色登录样例列表，输入记录号D1并点查询，再清空并查询 | 首次仅D1；清空后恢复初始记录集合 | 待验证：格式样例，尚未连接系统 |')
+        simple = good[:technical] + technical_section + business_section + good[end:]
+        self.assertEqual([], check.validate(simple, source))
+        absent = good[:business] + good[business:end].replace(row,
+            '条目情况：不适用：仅调整内部纯函数结构，无系统入口或业务行为变化，契约回归见G1。') + good[end:]
+        self.assertEqual([], check.validate(absent, source))
+        self.assertTrue(check.validate(absent.replace(
+            '条目情况：不适用：仅调整内部纯函数结构，无系统入口或业务行为变化，契约回归见G1。', ''), source))
+        legacy = good.replace('- 任务状态：', '- 状态与验收：').replace(
+            '#### 可执行门禁（技术验证）', '#### 技术验证').replace(
+            '#### 业务验证点（真实系统交互）', '#### 业务流程验收')
+        self.assertEqual([], check.validate_existing(legacy))
+        self.assertTrue(check.validate(legacy, source))
+
+    def test_plan_release_steps_accept_inline_shared_and_absent_configuration(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        self.assertNotIn('### 配置与生效', good)
+        release_slot = '样例1\n\n### 配置变更总览'
+        self.assertIn(release_slot, good)
+        shared_plan = good.replace('### T样例1：样例1', '### T1：共享开关说明', 1)
+        shared_plan = shared_plan.replace('- 实施方案：\n\n  样例1',
+                                          '- 实施方案：\n\n  隔离格式样例的共享配置 CFG1：demo-api 与 demo-worker '
+                                          '均读取各自 settings.env 的 ENABLE_BATCH；0 关闭、1 启用，'
+                                          '仅用于 test 环境，通过重载生效，以状态接口的 enabled 值核验。', 1)
+        cases = [
+            ('inline', good, '1. 核对隔离样例 demo-api 的待部署产物与 test 环境。\n'
+             '2. 为启用批量入口，将 demo-api/settings.env 的 ENABLE_BATCH 从 0 改为 1；'
+             '重载后检查状态接口 enabled=true，失败则恢复原值并重载，停止后续发布。\n'
+             '3. 执行业务验收，通过后交接；以上为待执行的格式样例。'),
+            ('shared', shared_plan, '1. 在 test 环境部署两个服务，保持入口关闭。\n'
+             '2. 按 [CFG1](#t1共享开关说明) 启用 demo-api 并重载，确认 enabled=true 后继续。\n'
+             '3. 引用同一说明启用 demo-worker 并重载；任一服务核验失败均按 CFG1 关闭入口、'
+             '重载并停止交付。尚未执行。'),
+            ('absent', good, '仅交付隔离样例源码，无构建、部署、SQL 或配置操作；'
+             '本地验证通过后向请求者提供源码及证据，当前待验证。'),
+        ]
+        for name, document, steps in cases:
+            with self.subTest(case=name):
+                document = document.replace(release_slot, steps + '\n\n### 配置变更总览', 1)
+                self.assertEqual([], check.validate(document, source))
+
+        for title in ['发布范围与执行顺序', '配置变更总览', '发布操作明细',
+                      '失败恢复与重新放行', '交付结果与后续']:
+            with self.subTest(flattened_section=title):
+                flattened = good.replace(f'### {title}', f'**{title}**', 1)
+                self.assertTrue(check.validate(flattened, source))
+                # Local updates still accept the existing document structure.
+                self.assertEqual([], check.validate_existing(flattened))
+
+    def test_plan_configuration_overview_supports_technical_categories(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        start = good.index('#### 样例1', good.index('### 配置变更总览'))
+        end = good.index('### 发布操作明细', start)
+        unit = good[start:end]
+        first = unit.replace('#### 样例1', '#### 构建环境类', 1)
+        second = unit.replace('#### 样例1', '#### 项目运行配置类', 1)
+        single = good[:start] + first + good[end:]
+        multiple = good[:start] + first + second + good[end:]
+        absent = good[:start] + '条目情况：不适用：隔离样例没有配置变更或核对。\n\n' + good[end:]
+        unknown = single
+        data_row = '| ' + ' | '.join(['样例1'] * 6) + ' |'
+        self.assertIn(data_row, unknown)
+        unknown = unknown.replace(data_row,
+                                  '| CFG1 / 公共发布前置：按既有部署定义核对地址 / demo / test | '
+                                  'runtime.env / DEMO_URL | '
+                                  '未核实：目标地址需从部署定义取得 | 条件性修改 | '
+                                  '先核配置源，不猜值 | R2准备、R4核加载，当前待验证 |', 1)
+        for case, document in [('single', single), ('multiple', multiple),
+                               ('absent', absent), ('unknown', unknown)]:
+            with self.subTest(case=case):
+                self.assertEqual([], check.validate(document, source))
+        invalid = {
+            'duplicate-category': good[:start] + first + first + good[end:],
+            'missing-table': single.replace(data_row, '', 1),
+            'wrong-columns': single.replace('| 人工待办 |', '| 自定义列 |', 1),
+            'flattened-category': single.replace('#### 构建环境类', '**构建环境类**', 1),
+            'old-category-depth': single.replace('#### 构建环境类', '##### 构建环境类', 1),
+            'unclassified-tables': good[:start] + unit.split('\n', 1)[1] + good[end:],
+        }
+        for case, document in invalid.items():
+            with self.subTest(case=case):
+                self.assertTrue(check.validate(document, source))
+
+    def test_plan_configuration_overview_exposes_task_links_and_public_prerequisites(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        task_start = good.index('### T样例1：样例1')
+        task_end = good.index('## 4. 测试验证与业务验收', task_start)
+        task = good[task_start:task_end]
+        first = task.replace('### T样例1：样例1', '### T1：配置定义', 1)
+        first = first.replace('- 实施方案：\n\n  样例1',
+                              '- 实施方案：\n\n  定义CFG1，环境差异见发布章配置总览。', 1)
+        second = task.replace('### T样例1：样例1', '### T2：配置消费', 1)
+        second = second.replace('- 实施方案：\n\n  样例1',
+                                '- 实施方案：\n\n  消费T1定义的CFG1，按任务检查点核验生效。', 1)
+        single = good[:task_start] + first + good[task_end:]
+        shared = good[:task_start] + first + second + good[task_end:]
+        row = '| ' + ' | '.join(['样例1'] * 6) + ' |'
+        cases = [
+            ('single-task', single, 'CFG1 / [T1](#t1配置定义)（定义） / demo / test'),
+            ('shared-tasks', shared,
+             'CFG1 / [T1](#t1配置定义)（定义）、[T2](#t2配置消费)（消费） / demo / test'),
+            ('public-prerequisite', good,
+             'CFG1 / 公共发布前置：按既有部署定义核对证书来源，无本次开发改动 / demo / test'),
+            ('unknown-association', good,
+             'CFG1 / 待核实：配置消费入口尚未定位，阻塞任务归属确认，需查调用链 / demo / test'),
+        ]
+        for case, document, association in cases:
+            with self.subTest(case=case):
+                start = document.index('### 配置变更总览')
+                end = document.index('### 发布操作明细', start)
+                overview = document[start:end]
+                self.assertIn(row, overview)
+                updated = overview.replace(row, '| ' + association + ' | '
+                                           + ' | '.join(['样例1'] * 5) + ' |', 1)
+                document = document[:start] + updated + document[end:]
+                self.assertEqual([], check.validate(document, source))
+        # The existing six-column layout is retained, with an explicit task label.
+        legacy_header = good.replace('配置项 / 关联任务 / 项目或服务 / 环境',
+                                     '配置项 / 项目或服务 / 环境', 1)
+        self.assertTrue(check.validate(legacy_header, source))
+        self.assertEqual([], check.validate_existing(legacy_header))
+
+    def test_plan_merged_release_preserves_legacy_documents_without_migration(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        boundary = '### 失败恢复与重新放行'
+        self.assertIn(boundary, good)
+        legacy = good.replace(boundary, '### 配置与生效\n\n'
+                              '既有计划的配置说明与旧验证状态，局部更新时保留。\n\n' + boundary, 1)
+        self.assertTrue(check.validate(legacy, source))
+        self.assertEqual([], check.validate_existing(legacy))
+
+    def test_plan_release_details_merge_operations_in_execution_order(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        start = good.index('## 5. 发布、回退与交付')
+        release = good[start:]
+        titles = ['发布范围与执行顺序', '配置变更总览', '发布操作明细',
+                  '失败恢复与重新放行', '交付结果与后续']
+        self.assertEqual(titles, re.findall(r'^### (.+)$', release, re.M))
+        self.assertNotIn('构建与发布步骤', release)
+        details = ('#### R1：隔离样例构建\n\n先核CFG1挂载路径，再在demo目录运行：\n\n'
+                   '```bash\nnpm run build\n```\n\n'
+                   '#### R2：隔离样例停写与配置\n\n停写、排空、备份，再准备运行配置。\n\n'
+                   '#### R3：隔离样例SQL\n\n'
+                   '| 脚本 | 目标库 | 方式及状态 |\n| --- | --- | --- |\n'
+                   '| demo.sql（拟定） | test | 人工，待产出、未执行 |\n\n'
+                   '#### R4：隔离样例配置加载核验\n\n保留受影响写入限制，待真实样例验证。\n\n'
+                   '#### R5：隔离样例受控验收\n\n全部必要核验通过才解除对应停写；'
+                   '缺样例继续停写，失败按恢复节处理。\n\n')
+        detail_start = good.index('### 发布操作明细')
+        detail_end = good.index('### 失败恢复与重新放行', detail_start)
+        merged = (good[:detail_start] + '### 发布操作明细\n\n共用前提沿用范围节。\n\n'
+                  + details + good[detail_end:])
+        self.assertNotEqual(good, merged)
+        self.assertEqual([], check.validate(merged, source))
+        # New/restructured plans promote the release sections. Local updates
+        # may retain the earlier wrapper without a forced migration.
+        legacy = merged.replace('### 发布范围与执行顺序', '### 发布范围与前置条件', 1)
+        legacy = legacy.replace('### 配置变更总览',
+                                '### 构建与发布步骤\n\n#### 全局执行顺序\n\n'
+                                '保留既有发布顺序与验证状态。\n\n#### 配置变更总览', 1)
+        legacy = legacy.replace('#### 样例1', '##### 样例1', 1)
+        legacy = legacy.replace('### 发布操作明细', '#### 发布操作明细', 1)
+        legacy = legacy.replace('### 失败恢复与重新放行', '### 发布核验与失败恢复', 1)
+        self.assertTrue(check.validate(legacy, source))
+        self.assertEqual([], check.validate_existing(legacy))
+        # An obsolete wrapper is rejected even if all five new sections remain.
+        wrapped = good.replace('### 配置变更总览',
+                               '### 构建与发布步骤\n\n旧包裹层。\n\n### 配置变更总览', 1)
+        self.assertTrue(check.validate(wrapped, source))
+        for left, right in zip(titles, titles[1:]):
+            with self.subTest(reordered=(left, right)):
+                swapped = good.replace('### ' + left, '### 临时占位', 1)
+                swapped = swapped.replace('### ' + right, '### ' + left, 1)
+                swapped = swapped.replace('### 临时占位', '### ' + right, 1)
+                self.assertTrue(check.validate(swapped, source))
+
+    def test_plan_release_operations_support_repeated_level_four_sections(self):
+        source = (ROOT / 'development-workflow/references/output-template.md').read_text()
+        good = filled(check.template_blocks(source)['document'])
+        start = good.index('#### 样例1：样例1', good.index('### 发布操作明细'))
+        end = good.index('### 失败恢复与重新放行', start)
+        unit = good[start:end]
+        first = unit.replace('#### 样例1：样例1', '#### D01：构建产物', 1)
+        second = unit.replace('#### 样例1：样例1', '#### D02：受控部署与核验', 1)
+        single = good[:start] + first + good[end:]
+        multiple = good[:start] + first + second + good[end:]
+        absent = (good[:start] + '条目情况：不适用：本次仅交付说明，没有发布操作。\n\n'
+                  + good[end:])
+        unknown = single.replace('#### D01：构建产物\n\n样例1',
+                                 '#### D01：构建产物\n\n目标构建入口未核实，来源为现有流水线；'
+                                 '保持待执行，阻塞本步及依赖部署。', 1)
+        for case, document in [('single', single), ('multiple', multiple),
+                               ('absent', absent), ('unknown', unknown)]:
+            with self.subTest(case=case):
+                self.assertEqual([], check.validate(document, source))
+        invalid = {
+            'duplicate-operation': good[:start] + first + first + good[end:],
+            'empty-operation': single.replace('#### D01：构建产物\n\n样例1',
+                                              '#### D01：构建产物', 1),
+            'wrong-depth': single.replace('#### D01：构建产物', '##### D01：构建产物', 1),
+            'flattened-operation': single.replace('#### D01：构建产物', '**D01：构建产物**', 1),
+            'no-absence-reason': good[:start] + good[end:],
+        }
+        for case, document in invalid.items():
+            with self.subTest(case=case):
+                self.assertTrue(check.validate(document, source))
+        # Existing body-only plans remain eligible for local updates.
+        self.assertEqual([], check.validate_existing(invalid['flattened-operation']))
 
     def test_operation_workflow_command_rule_fragments_resolve_to_real_sections(self):
         skill = ROOT / 'operation-workflow/SKILL.md'
@@ -626,7 +999,7 @@ class FixedDocumentTests(unittest.TestCase):
         document = re.sub(r' <!-- repeat(?:-required)? -->', '', document)
         self.assertEqual([], check.validate(document, source, 'execution'))
         self.assertIn(raw, document)
-        for field in ['- 来源与范围：隔离样例1\n', '- 方案与授权：隔离样例1\n',
+        for field in ['- 会话定位：隔离样例1\n', '- 来源与范围：隔离样例1\n', '- 方案与授权：隔离样例1\n',
                       '- 执行结果：隔离样例1\n', '- 关键证据：隔离样例1\n']:
             self.assertTrue(check.validate(document.replace(field, '', 1), source, 'execution'))
 
@@ -707,7 +1080,6 @@ class FixedDocumentTests(unittest.TestCase):
         review = filled(blocks['record'])
         detail = filled(blocks['execution'])
         fields = {
-            '用途与归属': '隔离试填的人工审阅入口，明细见[O01](execution.md#操作o01)；不代表真实服务器任务。',
             '目标与验收': '测试服务demo_portal从1副本扩至2副本；期望与运行均为2，业务健康另行检查。',
             '当前结论': '待执行；目前没有服务器变更。',
             '异常与未验证': '运行副本数及业务均未验证，尚不能判断目标达成。',
@@ -731,7 +1103,8 @@ class FixedDocumentTests(unittest.TestCase):
             review = review.replace(f'| {item} | 样例1 | 样例1 |',
                                     f'| {item} | 未执行：方案尚待批准 | 无：没有实际决定或执行证据 |')
         fields = {
-            '用途与归属': '隔离试填明细，人工决定见[S01/v1](record.md#方案s01v1)，不连接真实服务器。',
+            '任务记录': '隔离试填，人工决定见[S01/v1](record.md#方案s01v1)，不连接真实服务器。',
+            '会话定位': '隔离样例；工具为Codex，会话ID与链接均未取得，不对应真实会话。',
             '目标与身份': '模拟测试服务demo_portal；身份和提权仅为候选，执行前必须核实。',
             '连接与核验': '未连接；本测试只验证文档结构，不产生连接授权。',
             '策略依据': '模拟策略将候选命令判为allow，仅免逐条询问，整体变更仍待批准。',
@@ -786,9 +1159,52 @@ class FixedDocumentTests(unittest.TestCase):
         source = (ROOT / 'code-review/references/report-template.md').read_text()
         good = filled(check.template_blocks(source)['document'])
         self.assertEqual([], check.validate(good, source))
-        self.assertTrue(check.validate(good.replace('- 用途与归属：样例1\n', ''), source))
+        self.assertTrue(check.validate(good.replace('- 审查范围与基线：样例1\n', ''), source))
         no_issues = good[:good.index('### Q')] + '条目情况：无：已核对本次隔离样例的指定范围。\n\n' + good[good.index('## 3.') :]
         self.assertEqual([], check.validate(no_issues, source))
+
+    def test_readme_without_extra_tasks_keeps_the_first_use_path(self):
+        source = (ROOT / 'project-readme-authoring/references/output-contract.md').read_text()
+        # A static resource can have a complete first-use path and no other tasks.
+        document = '''# 示例色板资源
+
+- 定位与读者：隔离试填，供设计师读取一份静态色板；没有应用进程。
+
+## 项目与适用场景
+
+- 核心能力与边界：查看并引用 palette.svg 中的颜色，不提供在线编辑。
+- 运行形态与兼容范围：静态 SVG；试填假定交付包含此文件，未验证真实浏览器兼容性。
+
+## 从准备到首次使用
+
+- 前置环境与依赖：需支持 SVG 的查看器；无包管理器或构建依赖。
+- 配置与数据准备：不适用：无配置、账号和数据库。
+- 获取与启动步骤：解压交付包后用查看器打开根目录 palette.svg；没有服务启动命令。
+- 首次使用与成功结果：打开色板，能看到色块及其色值；这是试填判据，未实际运行。
+- 停止、清理与失败入口：关闭查看器即可；打不开时核对文件是否完整及查看器是否支持 SVG。
+
+## 常用任务
+
+条目情况：无：首次使用已覆盖该资源的全部操作，没有额外开发或维护任务。
+
+## 代码入口与文档导航
+
+| 路径或文档 | 职责及使用时机 | 权威正文或深入入口 |
+| --- | --- | --- |
+| palette.svg | 查看色块与数值 | 试填假定的唯一资源文件 |
+
+- 结构与依赖摘要：只有根目录静态资源，没有源码子模块或运行时依赖。
+
+## 协作说明
+
+- 项目规则与贡献入口：试填未提供独立协作规则；不能推定真实项目存在入口。
+- 许可证与引用：未提供许可，授权范围待核实。
+'''
+        absence = '条目情况：无：首次使用已覆盖该资源的全部操作，没有额外开发或维护任务。\n'
+        self.assertEqual([], check.validate(document, source))
+        self.assertTrue(check.validate(document.replace(absence, ''), source))
+        first_use = next(line for line in document.splitlines(True) if line.startswith('- 首次使用与成功结果：'))
+        self.assertTrue(check.validate(document.replace(first_use, ''), source))
 
     def test_valid_report_and_multiple_entries(self):
         self.assertEqual([], check.validate(GOOD, CONTRACT))
@@ -912,6 +1328,43 @@ class FixedDocumentTests(unittest.TestCase):
         self.assertEqual([], check.validate(text, CONTRACT))
         free_contract = '```document-template\n# 说明\n\n## 机制\n{{@完整机制说明}}\n```'
         self.assertEqual([], check.validate('# 说明\n\n## 机制\n背景：这里是自由文本槽位。\n', free_contract))
+
+    def test_colon_prose_is_scoped_to_standalone_slots(self):
+        source = '''````document-template
+# 验收
+## 场景
+- 前置：{{@真实条件}}
+{{@按需展开步骤}}
+| 检查点 | 判据 |
+| --- | --- |
+| C1 | {{@结果要求}} |
+- 结果：{{@实际证据}}
+````'''
+        base = '# 验收\n## 场景\n- 前置：隔离环境。\n'
+        table = '| 检查点 | 判据 |\n| --- | --- |\n| C1 | 拒绝重复执行。 |\n'
+        end = '- 结果：尚未执行。\n'
+        for prose in ['说明如下：\n', '**C1：并发重试。**\n',
+                      '1. 核对两个请求：仅一个生效。\n', '- 失败分支：保留原结果。\n']:
+            with self.subTest(prose=prose):
+                self.assertEqual([], check.validate(base + prose + table + end, source))
+                # A declared slot is not a section-wide unknown-field exemption.
+                before_field = base.replace('- 前置：', prose + '- 前置：')
+                self.assertTrue(check.validate(before_field + table + end, source))
+                self.assertTrue(check.validate(base + table + prose + end, source))
+                self.assertTrue(check.validate(base + table + end + prose, source))
+        self.assertEqual([], check.validate(base + table + end, source))
+        good = base + '1. 核对请求：仅一个生效。\n' + table + end
+        for bad in [good.replace('- 前置：隔离环境。\n', ''),
+                    good.replace('1. 核对请求：仅一个生效。', '- 前置：重复条件。'),
+                    good.replace('- 结果：尚未执行。', '- 结果：'),
+                    good.replace(table, ''),
+                    good.replace('- 结果：尚未执行。', '- 错写结果：尚未执行。')]:
+            self.assertTrue(check.validate(bad, source))
+        for variant in ['**前置：另一组条件。**', '- **前置：**另一组条件。',
+                        '- 前置:另一组条件。', '* **前置**：另一组条件。',
+                        '`前置`：另一组条件。']:
+            with self.subTest(variant=variant):
+                self.assertTrue(check.validate(base + variant + '\n' + table + end, source))
 
     def test_audit_reports_require_priority_at_the_declared_position(self):
         for relative in ['frontend-ux-audit/references/output-template.md',

@@ -9,9 +9,9 @@ metadata:
 
 ## 职责与边界
 
-本文维护只读扫描、分类和报告要求；实际清理的目标核对与安全步骤由 [清理安全规则](references/cleanup-safety.md) 维护，仅在用户要求清理时读取执行。
+参考：[文档编写规范](/Users/pengshuaifeng/ai-agent-config/config/force/document-output.md)。
 
-### 目标
+默认只读分析；用户要求实际清理时读取 [清理安全规则](/Users/pengshuaifeng/.claude/skills/system-disk-usage-analysis/references/cleanup-safety.md)，按其目标、授权及复核要求执行。
 
 通过当前时刻的只读快照回答磁盘还剩多少空间、哪些目录占用最高、主要存放什么，以及哪些内容值得优先清理。默认分析用户主目录；用户指定范围时只分析该范围。
 
@@ -21,31 +21,27 @@ metadata:
 
 ## 执行流程
 
-### 工作流
-
 1. 确认目标卷和扫描范围，先采集总容量、已用、可用空间及使用率。
 2. 从目标目录逐层定位高占用子目录和大文件；避免从系统根目录进行无边界递归扫描。
 3. 将结果归入缓存与日志、开发构建、容器与虚拟化、聊天与同步、下载与文档等真实存在的类别。
 4. 结合目录内容判断用途、清理价值和风险；无法确认时标记为待进一步检查，不把目录名推断写成事实。
-5. 输出结构化报告。用户要求实际清理时，先完整读取并遵守 [清理安全规则](references/cleanup-safety.md)。
+5. 输出结构化报告。用户要求实际清理时，先完整读取并遵守 [清理安全规则](/Users/pengshuaifeng/.claude/skills/system-disk-usage-analysis/references/cleanup-safety.md)。
 
 ## 核心约束
 
-### 证据与边界
-
 - 结论必须来自本次命令输出；瞬时变化、权限不足和无法可靠测量的内容要明确说明。
 - 默认只查看、统计和分析，不删除、清空、卸载或修改文件。
-- 不建议触碰系统目录、关键应用数据、工作文档、聊天记录或凭据；不能确认内容性质时先停止下钻。
+- 不将系统目录、关键应用数据、工作文档、聊天记录或凭据列为常规清理项；用途不明时先作必要的只读核实，仍无法确定则标记待核实，不执行清理。
 - 不使用未解析变量、宽泛通配符或系统根目录作为清理目标。
 
 ## 产出边界与交付
 
 默认在对话中交付分析，用户要求保存时按指定路径或全局目录规则落盘；分析请求不授权清理。
 
-完整报告生成前读取 [固定产物模板](references/output-template.md)，由其唯一维护目录、字段及内容验收；只要求摘要或局部分析时遵循明确范围，保存和局部更新保留基线。
+完整报告生成前读取 [固定产物模板](/Users/pengshuaifeng/.claude/skills/system-disk-usage-analysis/references/output-template.md)，由其唯一维护目录、字段及内容验收；只要求摘要或局部分析时遵循明确范围，保存和局部更新保留基线。
 
 ## 验证与完成标准
 
 核对容量与目录统计的范围、采样时点和单位；用途推断、预计可释放空间与实际释放量分别表达，权限或测量缺口如实保留。
 
-完整生成后运行 `python3 <skills-root>/skill-authoring-standard/scripts/validate_document_template.py <报告路径> --template <本技能目录>/references/output-template.md`；实际采样事实及操作授权另行核对。
+完整生成后运行 `python3 /Users/pengshuaifeng/.claude/skills/skill-authoring-standard/scripts/validate_document_template.py <报告路径> --template /Users/pengshuaifeng/.claude/skills/system-disk-usage-analysis/references/output-template.md`；实际采样事实及操作授权另行核对。

@@ -1,6 +1,6 @@
 # 业务功能核查维度
 
-本文只维护具体核查维度。开始输出结论前按下列维度检查本次开发的业务闭环；证据定义沿用 [技能正文](../SKILL.md#信息来源)，问题分类与定级按 [判定规则](../SKILL.md#问题分类与严重级别)，不在清单另立定义。
+本文只维护具体核查维度。开始输出结论前按下列维度检查本次开发的业务闭环；证据定义沿用 [技能正文](/Users/pengshuaifeng/.claude/skills/business-feature-audit/SKILL.md#信息来源)，问题分类与定级按 [判定规则](/Users/pengshuaifeng/.claude/skills/business-feature-audit/SKILL.md#问题分类与严重级别)，不在清单另立定义。
 
 不是每个功能都必须覆盖全部维度，但应明确哪些维度已核查、哪些维度不适用、哪些维度因信息不足暂无法确认。
 

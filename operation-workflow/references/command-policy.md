@@ -1,6 +1,6 @@
 # 操作场景、默认权限与通配规范
 
-本文定义命令选择、场景模式、例外规则与匹配语义。实际默认配置只在[默认JSON](../assets/command-policy.json)，项目生效配置在`OPS_ROOT/command-policy.json`；授权与执行顺序见[主流程](../SKILL.md)，留痕见[记录契约](records.md)。首次接入、宿主或执行通道变更及命令确认衔接时读取[宿主接入](host-integration.md)，本文不维护注册或答复核验流程。
+本文定义命令选择、场景模式、例外规则与匹配语义。实际默认配置只在[默认JSON](/Users/pengshuaifeng/.claude/skills/operation-workflow/assets/command-policy.json)，项目生效配置在`OPS_ROOT/command-policy.json`；授权与执行顺序见[主流程](/Users/pengshuaifeng/.claude/skills/operation-workflow/SKILL.md)，留痕见[记录契约](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/records.md)。首次接入、宿主或执行通道变更及命令确认衔接时读取[宿主接入](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/host-integration.md)，本文不维护注册或答复核验流程。
 
 ## 先选场景和默认行为
 
@@ -108,7 +108,7 @@ Docker规则须有可确定的程序名及全局参数/命令前缀，仍支持`
 
 ## 判定顺序与执行边界
 
-[check_command.py](../scripts/check_command.py)只分类命令文本，不连接或执行、不核验批准真伪或秘密，也不提供系统级隔离。调用方按以下顺序消费结果：
+[check_command.py](/Users/pengshuaifeng/.claude/skills/operation-workflow/scripts/check_command.py)只分类命令文本，不连接或执行、不核验批准真伪或秘密，也不提供系统级隔离。调用方按以下顺序消费结果：
 
 1. 校验策略并核对精确目标/账号；不满足时停止依赖操作。
 2. 对命令分词并匹配原始共同deny，再检查shell展开；语法无法解析时不能进入匹配。
@@ -117,7 +117,7 @@ Docker规则须有可确定的程序名及全局参数/命令前缀，仍支持`
 
 ### 判定结果与下一动作
 
-先读取`decision`和`reason`，不能仅凭退出码或ask决定发起命令确认。下表维护分类结果的处理入口；任务审批范围由[主流程的审批判定](../SKILL.md#审批判定)维护，Hook如何继续、确认或停止见[宿主接入](host-integration.md)。
+先读取`decision`和`reason`，不能仅凭退出码或ask决定发起命令确认。下表维护分类结果的处理入口；任务审批范围由[主流程的审批判定](/Users/pengshuaifeng/.claude/skills/operation-workflow/SKILL.md#审批判定)维护，Hook如何继续、确认或停止见[宿主接入](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/host-integration.md)。
 
 | 结果或原因 | 下一动作 |
 | --- | --- |
@@ -135,7 +135,7 @@ Docker规则须有可确定的程序名及全局参数/命令前缀，仍支持`
 
 ### 传输与包装边界
 
-SSH由[宿主接入](host-integration.md#覆盖与失败边界)核对传输和目标后，将远端内层命令交给判定器；连接授权按主流程处理。直接把SSH包装传给判定器仍会得到`wrapped-command`。
+宿主先消费同一check_command.py的classify_local识别[受控本地校验入口](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/host-integration.md#受控本地校验入口)，它不借用远端策略。SSH由[宿主接入](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/host-integration.md#覆盖与失败边界)核对传输和目标后，将远端内层命令交给classify；连接授权按主流程处理。直接把SSH包装传给远端分类器仍会得到wrapped-command；本地校验入口不解除远端脚本或解释器的停止分支。
 
 sudo、脚本、解释器、`builtin`以及Docker根入口/`container`入口的`exec`、`run`属于包装。两个策略格式均在放行规则之前返回`wrapped-command`，即使策略例外列出了这些动词也不能改变该停止分支。Docker按实际动词位置识别，`inspect exec`等对象名不受影响。
 
@@ -149,14 +149,14 @@ sudo、脚本、解释器、`builtin`以及Docker根入口/`container`入口的`
 
 ## 初始化、迁移与验证
 
-首次采用默认基线按[工作空间初始化](workspace.md#初始化)处理。新增场景先判断哪类操作占多数，再选默认行为、只写反向例外，最后配置共同禁止项及测试；模式切换是权限变更，不能只换default而保留旧的相反例外表。
+首次采用默认基线按[工作空间初始化](/Users/pengshuaifeng/.claude/skills/operation-workflow/references/workspace.md#初始化)处理。新增场景先判断哪类操作占多数，再选默认行为、只写反向例外，最后配置共同禁止项及测试；模式切换是权限变更，不能只换default而保留旧的相反例外表。
 
 旧版顶层`default/allow/ask/deny`格式继续按原默认询问语义兼容，旧模式中的花括号不新增备选含义；新配置不再使用旧格式。已有项目不自动迁移，用户要求时才展示差异、取得覆盖相应放宽的批准、递增版本并整体切换，保留真实来源与有效限制。
 
 配置验证覆盖两种模式：未命中例外时确实采用默认行为；命中时按反向例外决定；共同deny优先；规则与命令分别采用短/长/等号形式并加入显示参数时交叉同判；同一场景同时含allow/ask必须报错；重叠前缀只选一个；备选动词、参数变体、对象名rm/exec、未登记目标、草案及旧格式均有正反例。复用原判定器和测试，不另建平行权限系统。
 
 ```bash
-python3 <技能目录>/scripts/check_command.py \
+<已核验Python绝对路径> <技能目录>/scripts/check_command.py \
   --policy <项目策略.json> \
   --server-id <服务器ID> \
   --user <账号> \
