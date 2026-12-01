@@ -1,6 +1,6 @@
 # AI 约束文档固定模板
 
-执行与保存见 [技能入口](/Users/pengshuaifeng/.claude/skills/ai-constraint-doc-authoring/SKILL.md)；模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。填写后按本文内容验收核对。
+模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。
 
 ## 完整模板
 
@@ -149,7 +149,7 @@ CLAUDE 为薄入口，不复制命令块、技术栈或完整规则。命令验�
 - 保留仍有效的项目特有规则和命令；不能为了套骨架删除安全、业务、数据或发布约束。
 - 局部更新沿用原有标题和层级；重构时按阅读顺序组织，避免重复定义。
 - 合并重复规则，`AGENTS.md` 保留权威正文，`CLAUDE.md` 和其它入口仅链接。
-- 删除历史流水、临时案例、本机环境快照、过期命令和没有事实依据的规则。
+- 删除历史流水、临时案例、本机环境快照、过期命令和没有事实依据的规则；重构时同时清除过期迁移说明和猜测命令。
 - 重构标题前后检查仓库内引用和锚点，必要时同步更新。
 
 ## 交付门禁

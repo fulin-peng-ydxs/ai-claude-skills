@@ -1,6 +1,6 @@
 # 结构图原型固定模板
 
-执行与保存见 [技能入口](/Users/pengshuaifeng/.claude/skills/frontend-prototype-design/SKILL.md)；模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。填写后按本文内容验收核对。
+模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。
 
 ## 完整模板
 

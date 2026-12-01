@@ -1,15 +1,13 @@
 ---
 name: frontend-reuse-governance
-description: 在前端开发、修改和代码审核中判断组件、状态逻辑、样式、工具与测试辅助的复用及抽象边界。用于查找同类实现、治理重复代码、决定是否抽组件或 hook；同一模式第二次出现须做复用判断。只要求审核时不修改代码；不负责视觉方案、页面体验评价或独立 DESIGN 合规审核。
+description: 在前端开发、修改和代码审核中判断组件、状态逻辑、样式、工具与测试辅助的复用及抽象边界。用于识别同类实现、治理重复代码、判断组件或 hook 的复用边界。只要求审核时不修改代码；不负责视觉方案、页面体验评价或独立 DESIGN 合规审核。
 ---
 
 # 前端复用治理
 
 ## 职责与边界
 
-参考：[编码与复用规范](/Users/pengshuaifeng/ai-agent-config/config/force/coding-standards.md#复用规范) · [文档编写规范](/Users/pengshuaifeng/ai-agent-config/config/force/document-output.md) · [测试规范](/Users/pengshuaifeng/ai-agent-config/config/force/testing-standards.md)。
-
-前端开发默认复用优先。任何页面、组件、交互、状态、样式或数据处理模式第二次出现时，都必须先判断是否抽取或消费复用单元。
+参考：[编码与复用规范](/Users/pengshuaifeng/ai-agent-config/config/force/coding-standards.md#复用规范) · [文档编写规范](/Users/pengshuaifeng/ai-agent-config/config/force/document-output.md) · [测试规范](/Users/pengshuaifeng/ai-agent-config/config/force/testing-standards.md) · [前端验证规范](/Users/pengshuaifeng/ai-agent-config/config/force/frontend/frontend-verification.md)。
 
 本文维护前端复用的判定流程与实施边界；通用收敛门槛及不收敛依据由编码规范维护，[复用检查清单](/Users/pengshuaifeng/.claude/skills/frontend-reuse-governance/references/reuse-checklist.md) 补充前端识别方法、抽象类型和质量定级。只审核时给出证据与建议，实施授权不由审核结论自动产生。
 
@@ -36,13 +34,15 @@ description: 在前端开发、修改和代码审核中判断组件、状态逻�
    - 若项目有 `DESIGN.md`、组件目录、页面模板、组件库、全局样式或工具库，先读取相关入口。
 3. 做复用判定：
    - 按编码规范的门槛判断调用现有入口、扩展、新增或收敛，使用检查清单识别共同变化点和合适分层；不抽取时按清单给出依据及适用的复评条件。审核模式据此判断现状并提出建议，不执行迁移。
+   - 样式单独判断 token、布局/状态配方和最终层叠：相同 token 或共享组件外壳不能替代样式组合复用。优先消费已有语义类、变量或共享样式；相似声明只作为候选，核对角色、响应式和状态后决定，不按重复行数强制抽大组件。
 4. 实施抽取（仅开发或已授权修复模式）：
    - 选择最低必要抽象层级：组件、hook/composable、util、schema、配置、样式、测试 helper。
    - 保持原有行为不变，先让旧使用点和新使用点都消费同一复用单元；迁移后删除被替代的重复代码和页面私有样式。
    - 抽象只承载共同变化点，保持 API 小而清楚；差异通过明确 props、slots、options、callbacks、schema 或配置传入。
 5. 验证闭环：
-   - 需要验证消费者行为或外观时，读取 [前端验证规范](/Users/pengshuaifeng/ai-agent-config/config/force/frontend/frontend-verification.md)，按影响选择证据；本技能判断共享实现是否造成分叉。
+   - 需要验证消费者行为或外观时，按影响选择场景与证据，判断共享实现是否造成分叉。
    - 如果项目有组件清单、DESIGN 文档、页面模板或组件预览要求，按项目规则同步登记。
+   - 核对既有门禁是否识别抽取后的入口及剩余消费点。候选扫描不能代替复用判断；迁移后检查旧私有 CSS、局部高优先级覆盖和不同状态/断点的真实消费者，确认共享入口没有继续分叉。
 
 ## 核心约束
 

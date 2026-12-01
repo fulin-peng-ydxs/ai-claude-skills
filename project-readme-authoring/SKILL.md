@@ -21,14 +21,14 @@ README 保留自足使用与开发定位所需的摘要、步骤和目录导航�
 
 首次生成、整体重构或调整运行/开发路径时，遵循有效项目规则指定的来源；未限定唯一来源时，可使用现有操作指南、脚本、构建配置及 AGENTS 引用的材料。
 
-- 来源适用于当前项目及版本/环境，所需命令、执行目录、前提、成功判据和清理方式完整，验证证据充分且与项目规范和实现一致时，直接复用并注明来源，无需重验或另行批准。材料可组合取证，不要求先有 AGENTS。
+- 按 [验证门禁的原则](/Users/pengshuaifeng/.claude/skills/ai-constraint-doc-authoring/references/verification-gate.md#门禁原则) 判断命令证据复用与本次实测要求，符合复用条件时直接引用并注明来源。材料可组合取证，不要求先有 AGENTS。
 - 内容缺失、失效、冲突或证据不足时，先查相关材料与执行证据；需要发现命令可用 [命令检测脚本](/Users/pengshuaifeng/.claude/skills/ai-constraint-doc-authoring/scripts/detect_project_commands.py)，需要补齐执行证据或新增、修订命令时按 [验证门禁](/Users/pengshuaifeng/.claude/skills/ai-constraint-doc-authoring/references/verification-gate.md) 执行。静态发现不证明执行成功，验证失败或无法执行按其中的“失败处理”推进。
 - 来源冲突无法消解、需改变有效项目约束或修改超出授权时，说明具体差异和影响后按 [全局确认机制](/Users/pengshuaifeng/ai-agent-config/config/force/collaboration-rule.md#需要先确认时) 请求决定；等待期间继续不受影响的内容。确需维护 AI 协作入口且已有授权时使用 [约束文档技能](/Users/pengshuaifeng/.claude/skills/ai-constraint-doc-authoring/SKILL.md)，不因编写 README 自动补建入口。
 
 ## 执行流程
 
 1. **核实入口事实**：读取现有 README、AGENTS、构建清单、主要源码入口及相关专题文档，核实定位、能力和目录。命令事实按第 3 步复用；源码或配置与文档冲突时说明差异，不自行编出替代命令。
-2. **按读者任务组织**：读取 [输出契约](/Users/pengshuaifeng/.claude/skills/project-readme-authoring/references/output-contract.md)，串联准备、首次使用、常用开发任务、结果和故障入口；核对已有专题的权威位置。
+2. **按读者任务组织**：按输出契约串联准备、首次使用、常用开发任务、结果和故障入口；核对已有专题的权威位置。
 3. **取得项目命令**：按 [命令来源与验证](#命令来源与验证) 复用可靠来源或补齐证据；纯介绍、导航修订或仅保存不触发无关命令验证。
 4. **写入与联动**：保留最小使用路径所需片段、执行条件及项目内来源链接，不另建平行命令定义。保留实际证据状态及获准交付限制，不把失败或未验证命令写成可用流程。标题变化时修复受影响锚点，专题变化只同步摘要和导航。
 5. **检查与交付**：按输出契约走读实际使用路径，运行 `scripts/validate_readme_structure.py <README-path>`。新建和整体重构按固定模板检查；保存和局部更新保留基线，必要时使用 `--existing-structure` 做基础检查，不宣称全文模板合规。

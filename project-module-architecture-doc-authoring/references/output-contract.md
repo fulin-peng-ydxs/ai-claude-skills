@@ -1,6 +1,6 @@
 # 模块与技术专题固定模板
 
-执行与保存见 [技能入口](/Users/pengshuaifeng/.claude/skills/project-module-architecture-doc-authoring/SKILL.md)；模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。填写后按本文内容验收核对。
+模板语法与检查命令见 [共用模板检查用法](/Users/pengshuaifeng/.claude/skills/skill-authoring-standard/references/template-validation.md)。
 
 ## 完整模板
 
