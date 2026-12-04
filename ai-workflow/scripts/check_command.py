@@ -105,19 +105,14 @@ def _trusted_local_helper(argv, project_root, operations_root):
                 and bool(re.fullmatch(r'test[A-Za-z0-9_*]*\.py', pattern)))
     if not arguments:
         return False
-    # The system skill stays at the Codex provider; it is not distributed here.
-    shared_checker = Path('/Users/pengshuaifeng/.codex/skills/.system/skill-creator/scripts/quick_validate.py')
-    if Path(arguments[0]) == shared_checker:
-        script = _local_path(arguments[0], (shared_checker.parent,))
-    else:
-        script = _local_path(arguments[0], (skills,))
+    script = _local_path(arguments[0], (skills,))
     tail = arguments[1:]
     if script == skills/'ai-workflow/scripts/check_archive.py':
         positional, options = _local_options(tail, ('--repo', '--operations-root'))
         return (positional == ['index'] and set(options) == {'--repo', '--operations-root'}
                 and _local_path(options['--repo'], (project,), directory=True) == project
                 and options['--operations-root'] == operations_root)
-    if script == shared_checker:
+    if script == skills/'.system/skill-creator/scripts/quick_validate.py':
         if len(tail) != 1:
             return False
         target = _local_path(tail[0], (skills,), directory=True)

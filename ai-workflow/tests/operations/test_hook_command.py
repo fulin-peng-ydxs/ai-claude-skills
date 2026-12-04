@@ -225,7 +225,7 @@ class HookTests(unittest.TestCase):
         commands = [
             [sys.executable, str(ROOT/'scripts/check_archive.py'), 'index', '--repo', str(self.project),
              '--operations-root', 'agent-works/operations'],
-            [sys.executable, '/Users/pengshuaifeng/.codex/skills/.system/skill-creator/scripts/quick_validate.py', str(ROOT)],
+            [sys.executable, str(skills/'.system/skill-creator/scripts/quick_validate.py'), str(ROOT)],
             [sys.executable, '-m', 'unittest', 'discover', '-s', str(ROOT/'tests/operations'), '-p', 'test_*.py'],
             [sys.executable, str(ROOT/'scripts/check_command.py'), '--policy', str(self.ops/'command-policy.json'),
              '--server-id', 'fixture', '--user', 'operator', '--command', 'id'],
@@ -249,8 +249,6 @@ class HookTests(unittest.TestCase):
             ['python3', *base[1:]],
             [sys.executable, '-c', 'print("not allowed")'],
             [sys.executable, str(fake)],
-            [sys.executable, '/Users/pengshuaifeng/.codex/skills/.system/skill-creator/scripts/init_skill.py', 'not-authorized'],
-            [sys.executable, '/Users/pengshuaifeng/.codex/skills/.system/skill-creator/scripts/quick_validate.py', '/Users/pengshuaifeng/.codex/skills/ai-workflow'],
             [sys.executable, '-m', 'unittest', 'discover', '-s', str(self.project)],
             [sys.executable, '-m', 'unittest', 'discover', '-s', str(ROOT/'tests')],
             [sys.executable, '-m', 'unittest', 'discover', '-s', str(ROOT/'tests/operations'), '-p', '../*.py'],

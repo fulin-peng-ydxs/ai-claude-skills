@@ -113,7 +113,7 @@ Codex问询桥接依赖已安装CLI和可读的原生会话历史；缺少有效
 | ai-workflow/scripts/check_archive.py | 仅index子命令，--repo精确绑定当前项目、--operations-root绑定注册运维根；只检查真实Git索引，不暂存、不提交 |
 | ai-workflow/scripts/check_command.py | 只分类当前运维根command-policy.json中的候选命令文本，不执行候选命令 |
 | ai-workflow/scripts/hook_command.py | 仅当前Codex项目的--print-config预览，不运行候选命令或更改注册 |
-| /Users/pengshuaifeng/.codex/skills/.system/skill-creator/scripts/quick_validate.py | 只检查当前 Claude 已安装技能目录；引用 Codex 提供方，不复制 `.system` |
+| .system/skill-creator/scripts/quick_validate.py（仅 Codex） | 只检查已安装技能目录；当前 Claude 技能目录未安装该提供方工具，此项不适用，不复制 `.system` |
 | Python -m unittest discover | 仅当前ai-workflow/tests/operations/内的隔离回归，测试模式限test*.py，无真实服务器连接 |
 
 这些本地检查不借用服务器白名单或远端allow；没有服务器登记也可做本地准备，未知脚本仍停止。准备阶段核对实际需要的索引门禁、命令分类和配置预览入口；未执行的检查如实保留未验证状态。
