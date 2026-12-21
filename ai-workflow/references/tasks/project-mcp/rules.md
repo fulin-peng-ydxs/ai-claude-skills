@@ -1,6 +1,6 @@
 # 项目 MCP 创建与注册要求
 
-用于创建、注册、更新或检查项目 MCP。默认注册到 Codex，明确要求 Claude 时才使用其配置方式，不顺带配置另一端
+用于创建、注册、更新或检查项目 MCP。需要注册时默认选择 Codex，明确要求 Claude 时才使用其配置方式，不顺带配置另一端。仅调用已有工具不触发创建或注册
 
 创建、复用或验证服务时，按类型选用对应的接入要求和模板。仅列注册状态时无需读取模板
 
@@ -14,7 +14,7 @@
 
 实现与项目声明分别位于项目 `.codex-mcp/` 和 `.mcp.json`。Codex 注册到 `${CODEX_HOME:-$HOME/.codex}/config.toml`（可用 `--config` 指定）
 
-Codex 使用[注册脚本](../../../scripts/sync_project_mcp.py)发现候选、注册及完成 stdio 握手。仅按请求处理项目实现、配置及连接检查
+Codex 使用[注册脚本](scripts/sync_project_mcp.py)发现候选、注册及完成 stdio 握手。仅按请求处理项目实现、配置及连接检查
 
 | 请求 | 注册脚本参数 | 实现与配置 | 检查及交付范围 |
 | --- | --- | --- | --- |
@@ -23,9 +23,9 @@ Codex 使用[注册脚本](../../../scripts/sync_project_mcp.py)发现候选、�
 | 检查并验证 | `--dry-run` | 不创建实现，不写项目及宿主配置 | 启动候选服务检查 |
 | 仅列状态或要求严格只读 | `--dry-run --no-validate` | 不创建实现，不写配置 | 不启动服务，握手和连接未验证 |
 | 注册但跳过握手 | `--no-validate` | 仍按范围写注册配置 | 注册脚本不启动服务，连接检查按下方跳过规则处理 |
-| 仅维护本专项或模板 | 不运行注册脚本 | 不修改项目或宿主配置 | 不连接真实服务；模板的隔离验证见文末要求 |
+| 仅维护本专项或模板 | 不运行注册脚本 | 不修改项目或宿主配置 | 不连接真实服务，按[模板维护要求](#保存可复用模板)及[隔离测试](tests/test_project_mcp_templates.py)核实受影响的能力 |
 
-**`--dry-run` 单独使用仍会启动所选程序。** 三类模板的 `run.sh` 在缺少编译产物或源码更新时会写入启动目录的 `build/classes/`。启动前核对实际副作用和授权，范围不允许时只列状态。
+**`--dry-run` 单独使用仍会启动所选程序。** 三类模板的 `run.sh` 在缺少编译产物或源码更新时会写入启动目录的 `build/classes/`。启动前核对实际副作用和授权，范围不允许时只列状态
 
 要求跳过验证或不启动服务时，同样跳过直接健康检查。只有明确要求仅跳过协议握手、仍做健康检查时才保留后者
 
@@ -41,7 +41,7 @@ Codex 使用[注册脚本](../../../scripts/sync_project_mcp.py)发现候选、�
 ## 创建实现与项目声明
 
 - 优先复用项目已有实现，路径占用、实现不完整或参数不兼容时按授权修复，不用模板覆盖整个目录
-- 需要创建时按类型模板生成项目实例，启动入口放在 `.codex-mcp/<类型>/run.sh`。三类 Java 模板按对应目录复制源码与 `run.sh`，创建 `build/classes/`，给 `run.sh` 执行权限，使用 JDK 8+ 及对应依赖试编译
+- 新建实例使用对应类型模板，启动入口为可执行的 `.codex-mcp/<类型>/run.sh`。三类 Java 模板保留源码与启动脚本，核实在 JDK 8+ 和所需依赖下能编译启动。仅试编译时，在启动目录创建 `build/classes/`，按对应 `run.sh` 中的路径和参数单独执行 `javac`，不运行启动脚本
 - 没有模板或现有模板缺少所需能力时，按实际依赖补足工具及 stdio MCP 入口，至少支持初始化和工具发现。连接信息与源码分离，限制可执行操作，标准输出只用于协议。验证通过后按[保存可复用模板](#保存可复用模板)维护
 - 合并 `.mcp.json` 的 `mcpServers`，缺失文件才创建。`command` 使用项目启动脚本绝对路径，`env` 合并连接参数及必要依赖覆盖值，保留其他服务、无关字段和有效选项
 
@@ -52,7 +52,7 @@ Codex 使用[注册脚本](../../../scripts/sync_project_mcp.py)发现候选、�
 Codex 从实际技能安装位置调用，`--project` 使用已核实的项目目录，`MCP_SERVER_NAME` 为本次项目声明中的实际候选名，按模式表追加参数：
 
 ```bash
-python3 "<本技能目录>/scripts/sync_project_mcp.py" --project "$PWD" --server "$MCP_SERVER_NAME"
+python3 "<本技能目录>/references/tasks/project-mcp/scripts/sync_project_mcp.py" --project "$PWD" --server "$MCP_SERVER_NAME"
 ```
 
 - **候选范围**　候选来自 `.mcp.json` 的 `mcpServers` 和 `.codex-mcp/*/run.sh`。`--server` 可重复指定，**仅当请求包含当前项目全部服务时才省略**。未找到指定候选时不回退到全量注册
@@ -60,7 +60,7 @@ python3 "<本技能目录>/scripts/sync_project_mcp.py" --project "$PWD" --serve
 
 ### Claude
 
-Claude 直接使用项目声明。
+Claude 直接使用项目声明
 
 仅当请求包含免确认授权时，向已有项目 `.claude/settings.json` 的 `permissions.allow` 去重添加 `mcp__{实际服务名}__*`。保留已有设置，不改全局权限。文件不存在则不创建，说明需手动添加。通配项包含该服务的全部工具
 
@@ -72,14 +72,7 @@ Claude 直接使用项目声明。
 | 目标连接与能力 | 三类服务的接入还需用同一启动配置调用 `health_check({})` 验证真实连接。新类型有健康检查时优先使用。按需选取最小无副作用调用，验证所需工具确实能访问目标对象并返回预期结果。不试写业务数据 |
 | 宿主加载 | 直接 stdio 检查不能证明宿主已加载。`env_vars` 的传递及 `experimental_environment` 的生效须在对应宿主核实 |
 
-已加载的工具可直接调用。尚未加载时，从 `.mcp.json` 读取该服务的 `command`、`args`、`cwd` 和环境，以 stdio 启动。以下为模板支持的请求，每行一个 JSON 对象，收到前序成功响应后再继续
-
-```jsonl
-{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"project-mcp-check","version":"1"}}}
-{"jsonrpc":"2.0","method":"notifications/initialized"}
-{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
-{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"health_check","arguments":{}}}
-```
+已加载时直接调用。未加载时沿用 `.mcp.json` 中的 `command`、`args`、`cwd` 和环境，以 stdio 验证。三类模板使用逐行 JSON-RPC，按 `initialize`（协议 `2024-11-05`）、`notifications/initialized`、`tools/list`、`tools/call` 的顺序验证，前一请求成功后再继续
 
 按请求 ID 核对协议错误、工具 `isError` 和健康结果，初始化通知无响应。设置超时并回收本次进程与管道，不停止用户已有服务。只显示参数数量，不回显环境变量值、服务错误正文或原始日志
 
@@ -92,5 +85,3 @@ Claude 直接使用项目声明。
 ## 接入交付与维护验证
 
 交付服务名、启动脚本与必要驱动路径，区分预览与实际写入，说明已有、新增、更新、失败或跳过项。分别说明构建、握手、目标连接、宿主加载及模板维护结果，跳过的检查注明未验证。需要重新加载时说明对应宿主的重连步骤
-
-仅维护规则时不启动真实服务。模板维护使用隔离环境，修改注册脚本时在技能根目录运行 `python3 -B -m unittest discover -s tests -p 'test_*.py'`
