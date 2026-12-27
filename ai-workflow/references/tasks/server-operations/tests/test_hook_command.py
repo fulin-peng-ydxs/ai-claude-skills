@@ -231,7 +231,6 @@ class HookTests(unittest.TestCase):
              '--server-id', 'fixture', '--user', 'operator', '--command', 'id'],
         ]
         (self.ops/'servers.yaml').unlink()
-        # Claude 不随工作流安装 Codex 的系统工具，缺失时必须拒绝执行。
         check = [sys.executable, str(validator), str(WORKFLOW)]
         if validator.is_file():
             commands.append(check)
